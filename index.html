@@ -665,14 +665,23 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 .cmeta{font-size:13px;color:var(--muted);margin-bottom:14px}
 .cbar{display:flex;height:8px;border-radius:6px;overflow:hidden;gap:2px;margin-bottom:12px}.cbar i{background:var(--c);transition:flex .5s cubic-bezier(.2,.8,.2,1)}
 .cst{font-size:12.5px;margin-top:12px}.cwhat{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.cwhat input[type=range]{padding:0;margin:10px 0 6px;accent-color:var(--accent);background:none;border:0}
-/* text loop in the closing call to action */
-.closer h2.tl{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;font-size:clamp(40px,7.4vw,108px);line-height:1.08}
-.tl-s{margin-right:.22em}
-.tl-w{position:relative;display:inline-block;overflow:hidden;width:0;opacity:0;transition:width .8s cubic-bezier(.65,0,.35,1),opacity .8s ease-in-out}
-.tl-w::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 12%,transparent) 55%,color-mix(in srgb,var(--accent) 26%,transparent))}
-.tl-r{position:relative;display:inline-block;white-space:nowrap;color:var(--accent);padding-right:.08em;font-style:italic}
-.tl-c{width:.06em;min-width:3px;height:.95em;margin-left:.04em;background:var(--accent);animation:tlblink .8s ease-in-out infinite alternate}
-@keyframes tlblink{from{opacity:1}to{opacity:.35}}
+/* closing hero: grid, horizon arc and gradient headline */
+.hero1{position:relative;overflow:hidden;text-align:center;min-height:calc(100vh - 52px);padding:clamp(90px,17vh,170px) 24px 0;border-radius:0 0 16px 16px;background:linear-gradient(to bottom,#fff,#fff 50%,#e8e8e8 88%);z-index:1}
+[data-theme=dark] .hero1{background:linear-gradient(to bottom,#000,#0000 30%,#898e8e 78%,#fff 99%)}
+.hero1.reveal{opacity:1;transform:none}
+.hero1 .grid1{position:absolute;inset:0 0 auto 0;height:600px;opacity:.8;z-index:0;background-image:linear-gradient(to right,#f0f0f0 1px,transparent 1px),linear-gradient(to bottom,#f0f0f0 1px,transparent 1px);background-size:6rem 5rem;-webkit-mask-image:radial-gradient(ellipse 80% 50% at 50% 0%,#000 70%,transparent 110%);mask-image:radial-gradient(ellipse 80% 50% at 50% 0%,#000 70%,transparent 110%)}
+[data-theme=dark] .hero1 .grid1{background-image:linear-gradient(to right,#333 1px,transparent 1px),linear-gradient(to bottom,#333 1px,transparent 1px)}
+.hero1 .arc1{position:absolute;left:50%;translate:-50% 0;top:calc(100% - 150px);height:750px;width:140%;border-radius:100%;background:radial-gradient(closest-side,#fff 82%,#000);z-index:1}
+[data-theme=dark] .hero1 .arc1{background:radial-gradient(closest-side,#000 82%,#fff)}
+.hero1:not(.in) .arc1{opacity:0}.hero1.in .arc1{animation:h1up 1.2s cubic-bezier(.2,.8,.2,1) both}
+.hero1 .hx{position:relative;z-index:2}.hero1:not(.in) .hx{opacity:0}.hero1.in .hx{animation:h1in .9s calc(var(--d) * .15s) cubic-bezier(.2,.8,.2,1) both}
+.hero1 h2{font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:clamp(46px,8.4vw,120px);line-height:.98;letter-spacing:-.03em;margin:0 auto;max-width:980px;padding:12px 0;text-wrap:balance;background:linear-gradient(to bottom right,#000 30%,rgba(0,0,0,.4));-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-theme=dark] .hero1 h2{background-image:linear-gradient(to bottom right,#fff 30%,rgba(255,255,255,.4))}
+.hero1 p.hx{font-size:clamp(16px,1.6vw,20px);line-height:1.55;letter-spacing:-.01em;color:#555;max-width:560px;margin:14px auto 34px;text-wrap:balance}[data-theme=dark] .hero1 p.hx{color:#9aa0a0}
+.hero1 .cta1{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+@keyframes h1in{from{opacity:0;transform:translateY(20px)}}@keyframes h1up{from{opacity:0;transform:translateY(40px)}}
+@media(max-width:1024px){.hero1 .arc1{top:calc(100% - 90px);height:500px;width:1100px}}
+@media(prefers-reduced-motion:reduce){.hero1 .hx,.hero1 .arc1{animation:none!important;opacity:1!important}}
 </style>
 </head>
 <body>
@@ -826,9 +835,11 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
             <div class="card"><h3>Smart alerts</h3><p>Warnings for high usage and estimated savings.</p></div>
             <div class="card"><h3>Personal dashboard</h3><p>Built only from the data you add. Nothing made up.</p></div></div></div>
         <div class="sec sec3d" id="team"><h2>Our Team</h2><div class="team" id="teamList"></div></div>
-        <section class="closer reveal"><h2 class="tl" aria-label="Start with one bill, one room, one plug or one habit"><span class="tl-s">Start with</span><span class="tl-w" id="tlW"><span class="tl-r" id="tlR">one bill.</span></span><i class="tl-c"></i></h2><p>Turn a photo into a dashboard, and a dashboard into savings.</p>
-          <div class="cta"><button class="btn lg mag" onclick="go('billchat')">Read my bill<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn lg mag" onclick="go('room')">Scan my room<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></section>
-      </div>
+        </div>
+      <section class="hero1 reveal" aria-label="Get started"><div class="grid1" aria-hidden="true"></div><div class="arc1" aria-hidden="true"></div>
+        <h2 class="hx" style="--d:1">Turn your bills into savings.</h2>
+        <p class="hx" style="--d:2">Read a bill, scan a room or connect a smart plug. VoltX turns what it finds into a plan you can follow.</p>
+        <div class="cta1 hx" style="--d:3"><button class="btn lg mag" onclick="go('billchat')">Read my bill<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="btn lg mag" onclick="go('room')">Scan my room<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></section>
       <footer class="foot"><div><span class="logo-t">Volt<i>X</i></span><p>Smarter energy. Lower bills.</p></div>
         <nav><a onclick="go('home','flow')">Workflow</a><a onclick="go('billchat')">Bill Reader</a><a onclick="go('room')">Room Scanner</a><a onclick="go('plugs')">Smart Plugs</a><a onclick="go('home','about')">About</a></nav>
         <small>Supporting SDG 7 · 11 · 12 · 13</small><div class="hwf" id="hwf"><canvas id="hwfc" aria-hidden="true"></canvas></div></footer>
@@ -2132,18 +2143,6 @@ applyUI();
   list.addEventListener('pointermove', e => { if (mob.matches) return; tx = e.clientX + 20; ty = e.clientY + 20; if (!raf) { cx = tx; cy = ty; raf = requestAnimationFrame(tick); } });
   list.querySelectorAll('.trow').forEach((r, i) => { r.addEventListener('pointerenter', () => { if (!mob.matches) show(i); }); r.addEventListener('pointerleave', () => { if (!mob.matches) show(null); });
     r.addEventListener('click', () => { if (!mob.matches) return; const o = r.classList.contains('open'); list.querySelectorAll('.trow').forEach(x => x.classList.remove('open')); if (!o) r.classList.add('open'); }); });
-})();
-/* ===== X. TEXT LOOP: a fixed phrase, a rotating word that unrolls and rolls up, and a blinking cursor (vanilla port) ===== */
-(function textLoop() {
-  const w = $('tlW'), r = $('tlR'); if (!w) return;
-  const T = ['one bill.', 'one room.', 'one plug.', 'one habit.'], reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, DUR = 800, HOLD = 2400; let i = 0, timer = 0, on = false, started = false;
-  const fit = () => { w.style.width = r.offsetWidth + 'px'; w.style.opacity = 1; };
-  const cycle = () => { w.style.width = '0px'; w.style.opacity = 0;                                  // old word rolls up...
-    timer = setTimeout(() => { i = (i + 1) % T.length; r.textContent = T[i]; fit(); timer = setTimeout(cycle, HOLD); }, DUR); };   // ...new word unrolls
-  if (reduced) { w.style.width = 'auto'; w.style.opacity = 1; return; }
-  new IntersectionObserver(en => { on = en[0] ? en[0].isIntersecting : true; clearTimeout(timer);
-    if (on) { if (!started) { started = true; (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { fit(); timer = setTimeout(cycle, HOLD); }); } else timer = setTimeout(cycle, 600); } }).observe(w.parentElement);
-  addEventListener('resize', () => { if (started && w.style.opacity === '1') fit(); });
 })();
 renderRecents(); renderDash(); renderBills();
 </script>
