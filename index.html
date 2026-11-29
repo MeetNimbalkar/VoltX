@@ -582,7 +582,7 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 .arc-wrap .arc-stage{margin-top:18px}
 .arc-btn{position:absolute;top:50%;margin-top:-4px;width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--text);display:grid;place-items:center;z-index:5;opacity:0;transform:translateY(-50%) scale(.7);pointer-events:none;transition:opacity .3s,transform .4s cubic-bezier(.34,1.56,.64,1),background .3s;box-shadow:0 10px 28px -12px rgba(0,0,0,.35)}
 .arc-btn.l{left:2%}.arc-btn.r{right:2%}
-.arc:hover .arc-btn,.arc:focus-within .arc-btn{opacity:1;transform:translateY(-50%) scale(1);pointer-events:auto}
+.arc-wrap:hover .arc-btn,.arc-wrap:has(.arc-btn:focus-visible) .arc-btn{opacity:1;transform:translateY(-50%) scale(1);pointer-events:auto}
 .arc-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
 [data-theme=dark] .arc-btn:hover{color:#07140f}
 @media(hover:none){.arc-btn{opacity:.9;transform:translateY(-50%) scale(1);pointer-events:auto}}
@@ -2099,7 +2099,8 @@ applyUI();
   const go = d => { tgt = (tgt !== null ? tgt : Math.round(pos)) + d; wake(); };
   metrics(); new ResizeObserver(metrics).observe(box);
   new IntersectionObserver(en => { visible = en[0] ? en[0].isIntersecting : true; if (visible) { box.classList.add('go'); wake(); } }, { threshold: .15 }).observe(box);
-  box.addEventListener('pointerenter', () => hover = true); box.addEventListener('pointerleave', () => { hover = false; });
+  const wrap = box.querySelector('.arc-wrap');                     // only hovering the pictures pauses the roll and shows the arrows
+  wrap.addEventListener('pointerenter', () => hover = true); wrap.addEventListener('pointerleave', () => { hover = false; });
   $('arcPrev').onclick = () => go(-1); $('arcNext').onclick = () => go(1);
   box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
   box.addEventListener('pointerdown', e => { x0 = e.clientX; moved = 0; });
