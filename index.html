@@ -682,6 +682,10 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 @keyframes h1in{from{opacity:0;transform:translateY(20px)}}@keyframes h1up{from{opacity:0;transform:translateY(40px)}}
 @media(max-width:1024px){.hero1 .arc1{top:calc(100% - 90px);height:500px;width:1100px}}
 @media(prefers-reduced-motion:reduce){.hero1 .hx,.hero1 .arc1{animation:none!important;opacity:1!important}}
+/* seamless hero -> footer: no edge, no divider line */
+.hero1{border-radius:0}
+.hero1::after{content:'';position:absolute;left:0;right:0;bottom:0;height:min(46%,380px);background:linear-gradient(to bottom,transparent,var(--bg));z-index:3;pointer-events:none}
+.foot{border-top:0!important}
 </style>
 </head>
 <body>
