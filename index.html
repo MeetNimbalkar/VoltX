@@ -2028,7 +2028,7 @@ applyUI();
 /* ===== T. HALFTONE WORDMARK FOOTER: "voltx" printed in dots that part around the pointer (vanilla port of the React component) ===== */
 (function halftoneFooter() {
   const box = $('hwf'), cv = $('hwfc'); if (!box || !cv) return;
-  const ctx = cv.getContext('2d'), WORD = 'voltx', GAP = 6, RAD = 80, CROP = .2, FACE = '"Archivo Black", "Inter", Arial, sans-serif', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ctx = cv.getContext('2d'), WORD = 'voltx', GAP = 6, RAD = 150, CROP = .2, FACE = '"Archivo Black", "Inter", Arial, sans-serif', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hex = v => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec((v || '').trim()); if (!m) return null; const x = m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]; return [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)); };
   let w = 0, h = 0, dpr = 1, px = -1e5, py = -1e5, raf = 0, visible = true, awake = true, ring = { x: 0, y: 0, t: -1 }, dots = new Float32Array(0), count = 0, ink = [26, 33, 35], warm = [14, 138, 107];
   function colors() { const cs = getComputedStyle(document.documentElement); ink = hex(cs.getPropertyValue('--text')) || ink; warm = hex(cs.getPropertyValue('--accent')) || warm; }
@@ -2055,10 +2055,10 @@ applyUI();
     for (let i = 0; i < count; i++) {
       const j = i * 7; let x = dots[j], y = dots[j + 1], vx = dots[j + 2], vy = dots[j + 3]; const hx = dots[j + 4], hy = dots[j + 5];
       if (!reduced) {
-        if (age < 900) { const dx = hx - ring.x, dy = hy - ring.y, d = Math.sqrt(dx * dx + dy * dy) + .001, band = 1 - Math.min(1, Math.abs(d - ringR) / 26); if (band > 0) { const f = band * 3.2 * (1 - age / 900); vx += dx / d * f; vy += dy / d * f; } }   // click shock ring
+        if (age < 900) { const dx = hx - ring.x, dy = hy - ring.y, d = Math.sqrt(dx * dx + dy * dy) + .001, band = 1 - Math.min(1, Math.abs(d - ringR) / 26); if (band > 0) { const f = band * 5 * (1 - age / 900); vx += dx / d * f; vy += dy / d * f; } }   // click shock ring
         const dx = x - px, dy = y - py, d2 = dx * dx + dy * dy;
-        if (d2 < r * r) { const d = Math.sqrt(d2) + .001, f = (1 - d / r) * 2.6; vx += dx / d * f; vy += dy / d * f; }                // pointer pushes dots away
-        vx = (vx + (hx - x) * .05) * .84; vy = (vy + (hy - y) * .05) * .84; x += vx; y += vy;                                            // spring back home
+        if (d2 < r * r) { const d = Math.sqrt(d2) + .001, f = (1 - d / r) * 5.4; vx += dx / d * f; vy += dy / d * f; }                // pointer pushes dots away
+        vx = (vx + (hx - x) * .045) * .86; vy = (vy + (hy - y) * .045) * .86; x += vx; y += vy;                                            // spring back home
         if (Math.abs(vx) + Math.abs(vy) > .02 || Math.abs(x - hx) + Math.abs(y - hy) > .05) moving = true; else { x = hx; y = hy; vx = vy = 0; }
         dots[j] = x; dots[j + 1] = y; dots[j + 2] = vx; dots[j + 3] = vy;
       }
