@@ -686,6 +686,15 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 .hero1{border-radius:0}
 .hero1::after{content:'';position:absolute;left:0;right:0;bottom:0;height:min(46%,380px);background:linear-gradient(to bottom,transparent,var(--bg));z-index:3;pointer-events:none}
 .foot{border-top:0!important}
+/* live camera */
+.camrow{margin-top:10px}
+.cam{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel);animation:up .3s both}
+.cam-v{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:16/9}.cam-v video{width:100%;height:100%;object-fit:contain;display:block}
+.cam-rec{position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:7px;background:var(--bad);color:#fff;font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px}
+.cam-rec::before{content:'';width:7px;height:7px;border-radius:50%;background:#fff;animation:tlblink .8s ease-in-out infinite alternate}
+@keyframes tlblink{from{opacity:1}to{opacity:.3}}
+.cam-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cam-bar select{flex:1;min-width:0}
+.cam-msg{font-size:12.5px;line-height:1.5;margin-top:8px}.cam-msg:empty{display:none}
 </style>
 </head>
 <body>
@@ -934,7 +943,7 @@ function toggleTheme() {
 
 /* ===== D. NAVIGATION ===== */
 function go(view, anchor) {
-  document.body.classList.remove('sideopen');
+  document.body.classList.remove('sideopen'); ['bc', 'rm'].forEach(camStop);   // never leave a camera running in the background
   if (window.speechSynthesis) speechSynthesis.cancel();
   ['home','setup','chat','billchat','room','plugs','calc'].forEach(v => $('v-'+v).classList.toggle('hidden', v !== view));
   document.querySelectorAll('[data-nav]').forEach(n => n.classList.toggle('on', n.dataset.nav === view));
@@ -966,21 +975,26 @@ function toDataURL(file, max = 1400, q = .85) {
     r.readAsDataURL(file);
   });
 }
-function extractFrames(file, maxW = 720) {          // sample frames evenly across the video (small payload, works with any vision model)
+function extractFrames(file, signal, maxW = 720, n = 6) {     // samples n frames across the video; every wait has a timeout and a clear error
   return new Promise((res, rej) => {
-    const v = document.createElement('video'), url = URL.createObjectURL(file), frames = [];
+    const v = document.createElement('video'), url = URL.createObjectURL(file), frames = []; let guard = 0;
+    const done = (fn, a) => { clearTimeout(guard); try { v.removeAttribute('src'); v.load(); } catch {} URL.revokeObjectURL(url); fn(a); };
+    const fail = m => done(rej, new Error(m));
+    guard = setTimeout(() => fail('This video took too long to open. Try a shorter MP4 (H.264) clip.'), 45000);
+    if (signal) signal.addEventListener('abort', () => done(rej, new DOMException('Aborted', 'AbortError')));
     v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
-    v.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not open this video')); };
+    v.onerror = () => fail('Your browser cannot read this video format. Try an MP4 (H.264) or WebM file.');
+    const seek = t => new Promise((ok, no) => { const to = setTimeout(() => no(new Error('The video stopped responding while its frames were being read.')), 8000); v.onseeked = () => { clearTimeout(to); ok(); }; v.currentTime = t; });
     v.onloadedmetadata = async () => {
-      const dur = v.duration; if (!isFinite(dur) || dur <= 0) return rej(new Error('Could not read the video length'));
-      const n = 6, k = Math.min(1, maxW / v.videoWidth), c = document.createElement('canvas');
-      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); const x = c.getContext('2d');
-      for (let i = 0; i < n; i++) {
-        v.currentTime = Math.min(dur - .05, dur * (i + .5) / n);
-        await new Promise(r => { v.onseeked = r; });
-        x.drawImage(v, 0, 0, c.width, c.height); frames.push(c.toDataURL('image/jpeg', .72));
-      }
-      URL.revokeObjectURL(url); res(frames);
+      try {
+        if (!v.videoWidth) throw new Error('No picture was found in this file.');
+        let dur = v.duration;
+        if (!isFinite(dur)) { await seek(1e7).catch(() => {}); dur = v.duration; await seek(0).catch(() => {}); }          // recordings that do not store their length
+        if (!isFinite(dur) || dur <= 0) throw new Error('Could not read the length of this video.');
+        const k = Math.min(1, maxW / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); const x = c.getContext('2d');
+        for (let i = 0; i < n; i++) { await seek(Math.min(dur - .05, dur * (i + .5) / n)); x.drawImage(v, 0, 0, c.width, c.height); frames.push(c.toDataURL('image/jpeg', .72)); }
+        done(res, frames);
+      } catch (e) { fail(e.message); }
     };
   });
 }
@@ -1396,10 +1410,14 @@ function thumbOf(src, w = 400) {
   return new Promise(res => { const i = new Image(); i.onload = () => { const k = Math.min(1, w / i.width), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k;
     c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .6)); }; i.onerror = () => res(''); i.src = src; });
 }
-function extractBills(text) {
-  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/), raw = m ? m[1] : (text.match(/\{[\s\S]*\}/) || [])[0];
-  try { const j = JSON.parse(raw); return (Array.isArray(j) ? j : j.bills || (j.units || j.amount ? [j] : [])).filter(b => b && (num(b.units) || num(b.amount))); } catch { return []; }
+function jsonBlock(text) {                                    // first JSON object in a reply: fenced or inline, with small repairs
+  const f = text.match(/```(?:json)?\s*([\s\S]*?)```/), cands = []; if (f) cands.push(f[1]);
+  const i = text.indexOf('{');
+  if (i >= 0) { let d = 0, q = false, e = false, j = i; for (; j < text.length; j++) { const ch = text[j]; if (q) { if (e) e = false; else if (ch === '\\') e = true; else if (ch === '"') q = false; continue; } if (ch === '"') q = true; else if (ch === '{') d++; else if (ch === '}' && --d === 0) { j++; break; } } cands.push(text.slice(i, j)); }
+  for (const c of cands) for (const t of [c, c.replace(/,\s*([}\]])/g, '$1').replace(/[\u201c\u201d]/g, '"')]) { try { return JSON.parse(t); } catch {} }
+  return null;
 }
+function extractBills(text) { const j = jsonBlock(text); return j ? (Array.isArray(j) ? j : j.bills || (j.units || j.amount ? [j] : [])).filter(b => b && (num(b.units) || num(b.amount))) : []; }
 function billRecord(a, img) {                                // clean + sanity-check one bill read by the model
   const iso = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? x : '', nn = k => num(a[k]) || 0, why = [], amount = num(a.amount), p = num(a.prev), c = num(a.curr);
   let units = num(a.units);
@@ -1412,9 +1430,9 @@ function billRecord(a, img) {                                // clean + sanity-c
     rate: nn('rate'), energy: nn('energy_charge'), fixed: nn('fixed_charge'), tax: nn('tax'), provider: String(a.provider || '').slice(0, 40), chk: why.length > 0, why: why.join('; '), img: img || '' };
 }
 function extractScan(text) {
-  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/), raw = m ? m[1] : (text.match(/\{[\s\S]*\}/) || [])[0];
+  const j = jsonBlock(text); if (!j) return null;
   try {
-    const j = JSON.parse(raw), cl = (x, n) => String(x || '').slice(0, n);
+    const cl = (x, n) => String(x || '').slice(0, n);
     const appliances = (j.appliances || []).slice(0, 20).map(a => ({ name: cl(a.name, 40), count: Math.max(1, num(a.count) || 1), type: cl(a.type, 12), est_watts: num(a.est_watts) || 0 })).filter(a => a.name);
     const recs = (j.recommendations || []).slice(0, 8).map(r => ({ action: cl(r.action, 160), impact: ['low', 'medium', 'high'].includes(r.impact) ? r.impact : '', saving: num(r.est_saving_percent) || 0 })).filter(r => r.action);
     if (!appliances.length && !recs.length) return null;
@@ -1480,6 +1498,7 @@ function initWf() {
       <div class="wf-grid"><div class="wf-in">
         <div class="drop" id="${k}Drop" tabindex="0" onclick="pick('${k}File')">${W.drop}<br><small>${W.hint}</small></div>
         <input type="file" id="${k}File" accept="${W.accept}" multiple class="hidden">
+        ${camHTML(k)}
         <div class="pv" id="${k}Preview"></div><textarea id="${k}Note" placeholder="${W.note}"></textarea>
         <div class="wf-btns"><button class="btn" id="${k}Run" onclick="wfBtn('${k}')" disabled>Run workflow</button><button class="chip" onclick="wfReset('${k}')">Clear</button></div></div>
         <div class="wf-out"><div class="prog hidden" id="${k}Prog"><div class="pg-top"><span class="pg-lab" id="${k}Lab">Starting…</span><b class="pg-pct" id="${k}Pct">0%</b></div><div class="pg-bar"><i id="${k}Bar"></i></div></div><div class="report" id="${k}Report"></div></div></div></div>`;
@@ -1488,11 +1507,13 @@ function initWf() {
   }
 }
 function wfAdd(key, files) {
-  const W = WF[key];
+  const W = WF[key]; let bad = 0;
   for (const f of files) {
-    const v = f.type.startsWith('video/'); if (!(f.type.startsWith('image/') || (v && W.video))) continue;
-    W.files.push({ f, v, url: URL.createObjectURL(f) });
+    const img = f.type.startsWith('image/'), vid = f.type.startsWith('video/') || (!f.type && /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(f.name));
+    if (!(img || (vid && W.video))) { bad++; continue; }
+    W.files.push({ f, v: vid && !img, url: URL.createObjectURL(f) });
   }
+  if (bad) toast(`${bad} file${bad > 1 ? 's' : ''} skipped: ${W.video ? 'use videos or photos' : 'use photos'}.`);
   renderPreview(key);
 }
 function renderPreview(key) {                                  // real previews: images (click to enlarge) and a playable video
@@ -1531,7 +1552,7 @@ async function aiRead(P, messages, W) {                           // streamed re
 }
 async function runWf(key) {
   const W = WF[key]; if (W.busy || !W.files.length) return;
-  W.busy = true; W.ctl = new AbortController(); $(key + 'Report').innerHTML = '';
+  W.busy = true; W.ctl = new AbortController(); $(key + 'Report').innerHTML = ''; camClose(key);
   const btn = $(key + 'Run'); btn.textContent = 'Stop'; btn.classList.add('stopb'); btn.disabled = false;
   const P = progressUI(key), note = $(key + 'Note').value.trim();
   try { await W.run(key, P, note); }
@@ -1576,14 +1597,20 @@ async function runBills(key, P, note) {
   } catch (e) { $('bcAdv').textContent = 'Personalised advice is unavailable right now. Use the chatbot for tips.'; }
 }
 async function runRoom(key, P, note) {
-  const W = WF[key], media = [];
+  const W = WF[key], media = [], aborted = () => { if (W.ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError'); };
+  const nv = W.files.filter(x => x.v).length, per = Math.max(3, Math.min(6, Math.floor((10 - (W.files.length - nv)) / Math.max(1, nv))));   // keeps the upload small however many files are added
   P.at(4, 'Preparing your video…', 14);
-  for (const x of W.files) { if (x.v) media.push(...await extractFrames(x.f)); else media.push(await toDataURL(x.f, 1000, .8)); }
+  for (const x of W.files) { if (x.v) media.push(...await extractFrames(x.f, W.ctl.signal, 720, per)); else media.push(await toDataURL(x.f, 1000, .8)); aborted(); }
+  if (media.length > 12) { const keep = []; for (let i = 0; i < 12; i++) keep.push(media[Math.floor(i * media.length / 12)]); media.splice(0, media.length, ...keep); }
   P.at(18, 'Analysing the room…', 80);
-  const vnote = W.files.some(x => x.v) ? `[A video walkthrough, shown as ${media.length} frames in time order]\n` : '';
-  const out = await aiRead(P, [{ role: 'system', content: ROOM_SYS }, { role: 'user', content: content(vnote + ROOM_ASK + (note ? '\n\nExtra note from me: ' + note : ''), media) }], W);
+  const vnote = nv ? `[A video walkthrough, shown as ${media.length} frames in time order]\n` : '';
+  let out = await aiRead(P, [{ role: 'system', content: ROOM_SYS }, { role: 'user', content: content(vnote + ROOM_ASK + (note ? '\n\nExtra note from me: ' + note : ''), media) }], W);
   P.at(88, 'Checking the findings…', 90);
-  const sc = extractScan(out);
+  let sc = extractScan(out);
+  if (!sc) {                                                              // the model wrote prose only: ask once for just the structured version
+    P.at(90, 'Structuring the findings…', 94);
+    try { const fix = await callAI([{ role: 'user', content: 'Convert this room analysis into ONLY this JSON and nothing else: {"room":"","appliances":[{"name":"","count":1,"type":"","est_watts":null}],"lighting":{"type":"","daylight":""},"issues":[""],"recommendations":[{"action":"","impact":"low","est_saving_percent":null}]}. Use only what the analysis says.\n\n' + out }], 1, 1500); sc = extractScan(fix); } catch (e) { aborted(); }
+  }
   if (!sc) {
     P.fail('Could not structure the findings');
     $(key + 'Report').innerHTML = `<div class="rp fail"><h3>I could not structure the findings</h3><div class="rp-sum">${view(out)}</div><div class="bact"><button class="btn" onclick="runWf('${key}')">Run again</button></div></div>`; return;
@@ -1829,6 +1856,56 @@ function calcSave() { const R = calcBill(CS); if (!R.units) return toast('Enter 
   const o = bills.findIndex(b => b.month === month); if (o >= 0) bills[o] = rec; else bills.push(rec); saveBills(); renderBills(); renderDash(); toast('Saved to your bills for ' + month); }
 function calcCopy() { const R = calcBill(CS), cu = CS.cur || ''; const t = `VoltX bill estimate\nUnits: ${R.units.toFixed(1)} kWh (${CS.days} days)\n` + R.L.map(l => `${l.label}: ${cu}${l.amt.toFixed(2)}`).join('\n') + `\nTotal payable: ${cu}${R.total}`; navigator.clipboard?.writeText(t).then(() => toast('Summary copied')); }
 buildCalc();
+
+/* ===== Y. LIVE CAMERA: take photos (bills, rooms) or record a video (rooms); choose the camera when a PC has several ===== */
+const CAM = {};
+function camHTML(k) {
+  return `<div class="camrow"><button class="chip" onclick="camOpen('${k}')">Use camera</button></div>
+    <div class="cam hidden" id="${k}Cam"><div class="cam-v"><video id="${k}CamV" autoplay playsinline muted></video><span class="cam-rec hidden" id="${k}CamRec"></span></div>
+      <div class="cam-bar"><select id="${k}CamSel" aria-label="Choose camera" style="display:none"></select></div>
+      <div class="cam-bar"><button class="btn" onclick="camSnap('${k}')">Capture photo</button>${WF[k].video ? `<button class="btn" id="${k}CamRb" onclick="camRecord('${k}')">Record video</button>` : ''}<button class="chip" onclick="camClose('${k}')">Close camera</button></div>
+      <p class="muted cam-msg" id="${k}CamMsg"></p></div>`;
+}
+async function camOpen(k, deviceId) {
+  const msg = $(k + 'CamMsg'); $(k + 'Cam').classList.remove('hidden'); msg.textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = 'The camera needs a secure page (https or http://localhost) and a browser that supports it. You can still upload a photo or video file.'; return; }
+  camStop(k);
+  try {
+    const v = { width: { ideal: k === 'bc' ? 1920 : 1280 }, height: { ideal: k === 'bc' ? 1080 : 720 } };
+    if (deviceId) v.deviceId = { exact: deviceId }; else v.facingMode = { ideal: 'environment' };      // phones start on the back camera
+    const st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+    (CAM[k] || (CAM[k] = {})).stream = st; const el = $(k + 'CamV'); el.srcObject = st; await Promise.resolve(el.play && el.play()).catch(() => {});
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), cur = st.getVideoTracks()[0].getSettings().deviceId, sel = $(k + 'CamSel');
+    sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Camera ' + (i + 1))}</option>`).join(''); if (cur) sel.value = cur;
+    sel.style.display = devs.length > 1 ? '' : 'none'; sel.onchange = () => camOpen(k, sel.value);                // the chooser only appears when there is more than one camera
+  } catch (e) {
+    msg.textContent = e.name === 'NotAllowedError' ? 'Camera permission was blocked. Allow it from the lock icon in the address bar, then press Use camera again.' : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No camera was found, or the chosen camera is unavailable.' : e.name === 'NotReadableError' ? 'The camera is being used by another app. Close it and try again.' : 'Could not start the camera: ' + e.message;
+    camStop(k);
+  }
+}
+function camStop(k) {
+  const c = CAM[k]; if (!c) return; if (c.rec && c.rec.state !== 'inactive') c.rec.stop();
+  if (c.stream) c.stream.getTracks().forEach(t => t.stop()); c.stream = null; const el = $(k + 'CamV'); if (el) el.srcObject = null;
+}
+function camClose(k) { camStop(k); const b = $(k + 'Cam'); if (b) b.classList.add('hidden'); }
+function camSnap(k) {
+  const el = $(k + 'CamV'); if (!CAM[k] || !CAM[k].stream || !el.videoWidth) return toast('The camera is not ready yet');
+  const sc = Math.min(1, 2000 / el.videoWidth), c = document.createElement('canvas'); c.width = Math.round(el.videoWidth * sc); c.height = Math.round(el.videoHeight * sc); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+  c.toBlob(b => { if (!b) return toast('Could not capture the photo'); wfAdd(k, [new File([b], `${k === 'bc' ? 'bill' : 'room'}-photo-${Date.now()}.jpg`, { type: 'image/jpeg' })]); toast('Photo added'); }, 'image/jpeg', .92);
+}
+function camRecord(k) {
+  const c = CAM[k], btn = $(k + 'CamRb'), tag = $(k + 'CamRec');
+  if (c && c.rec && c.rec.state === 'recording') { c.rec.stop(); return; }
+  if (!c || !c.stream) return toast('Open the camera first');
+  if (!window.MediaRecorder) return toast('Recording is not supported in this browser. Upload a video file instead.');
+  const mt = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t)), chunks = [], t0 = Date.now();
+  const rec = new MediaRecorder(c.stream, mt ? { mimeType: mt, videoBitsPerSecond: 2500000 } : undefined);
+  const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tag.textContent = `REC ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:00`; if (s >= 60) rec.stop(); }, 250);   // stops by itself at one minute
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => { clearInterval(tick); tag.classList.add('hidden'); btn.textContent = 'Record video'; btn.classList.remove('stopb'); c.rec = null; const type = rec.mimeType || mt || 'video/webm';
+    if (chunks.length) { wfAdd(k, [new File(chunks, `room-recording-${Date.now()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type })]); toast('Recording added'); } };
+  rec.start(1000); c.rec = rec; tag.classList.remove('hidden'); tag.textContent = 'REC 0:00 / 1:00'; btn.textContent = 'Stop recording'; btn.classList.add('stopb');
+}
 
 /* ===== L. MOTION: energy network, scroll effects, tilt, ripple ===== */
 function countUp(root) {
