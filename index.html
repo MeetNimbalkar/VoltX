@@ -695,6 +695,18 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 @keyframes tlblink{from{opacity:1}to{opacity:.3}}
 .cam-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.cam-bar select{flex:1;min-width:0}
 .cam-msg{font-size:12.5px;line-height:1.5;margin-top:8px}.cam-msg:empty{display:none}
+/* camera: full screen on phones and PCs */
+.cam{position:fixed;inset:0;z-index:300;margin:0;padding:0;border:0;border-radius:0;background:#000;display:flex;flex-direction:column;color:#fff;animation:camin .3s ease both}
+@keyframes camin{from{opacity:0}}
+.cam-v{flex:1;min-height:0;aspect-ratio:auto;border-radius:0}
+.cam-v video{object-fit:contain}
+.cam>.cam-bar:nth-of-type(1){position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;margin:0;width:min(62vw,340px);z-index:3}
+.cam select{background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35)}
+.cam>.cam-bar:nth-of-type(2){position:absolute;left:0;right:0;bottom:0;margin:0;padding:28px 16px calc(18px + env(safe-area-inset-bottom));justify-content:center;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:3}
+.cam .btn{min-height:50px;padding:0 24px;border-radius:999px;font-size:15px}
+.cam .chip{min-height:50px;padding:0 20px;border-radius:999px;color:#fff;border-color:rgba(255,255,255,.4);background:rgba(0,0,0,.4)}
+.cam .cam-rec{top:max(14px,env(safe-area-inset-top));left:14px}
+.cam-msg{position:absolute;left:20px;right:20px;top:45%;transform:translateY(-50%);text-align:center;color:#fff;font-size:14px;margin:0;z-index:2}
 </style>
 </head>
 <body>
@@ -943,7 +955,7 @@ function toggleTheme() {
 
 /* ===== D. NAVIGATION ===== */
 function go(view, anchor) {
-  document.body.classList.remove('sideopen'); ['bc', 'rm'].forEach(camStop);   // never leave a camera running in the background
+  document.body.classList.remove('sideopen'); ['bc', 'rm'].forEach(k => camClose(k));   // never leave a camera running or on screen
   if (window.speechSynthesis) speechSynthesis.cancel();
   ['home','setup','chat','billchat','room','plugs','calc'].forEach(v => $('v-'+v).classList.toggle('hidden', v !== view));
   document.querySelectorAll('[data-nav]').forEach(n => n.classList.toggle('on', n.dataset.nav === view));
@@ -1863,11 +1875,14 @@ function camHTML(k) {
   return `<div class="camrow"><button class="chip" onclick="camOpen('${k}')">Use camera</button></div>
     <div class="cam hidden" id="${k}Cam"><div class="cam-v"><video id="${k}CamV" autoplay playsinline muted></video><span class="cam-rec hidden" id="${k}CamRec"></span></div>
       <div class="cam-bar"><select id="${k}CamSel" aria-label="Choose camera" style="display:none"></select></div>
-      <div class="cam-bar"><button class="btn" onclick="camSnap('${k}')">Capture photo</button>${WF[k].video ? `<button class="btn" id="${k}CamRb" onclick="camRecord('${k}')">Record video</button>` : ''}<button class="chip" onclick="camClose('${k}')">Close camera</button></div>
+      <div class="cam-bar"><button class="btn" onclick="camSnap('${k}')">Capture photo</button>${WF[k].video ? `<button class="btn" id="${k}CamRb" onclick="camRecord('${k}')">Record video</button>` : ''}<button class="chip" id="${k}CamDone" onclick="camClose('${k}')">Done</button></div>
       <p class="muted cam-msg" id="${k}CamMsg"></p></div>`;
 }
 async function camOpen(k, deviceId) {
-  const msg = $(k + 'CamMsg'); $(k + 'Cam').classList.remove('hidden'); msg.textContent = '';
+  const msg = $(k + 'CamMsg'), box = $(k + 'Cam'); msg.textContent = '';
+  if (box.parentNode !== document.body) document.body.appendChild(box);                       // lives on top of everything, so it can fill the screen
+  box.classList.remove('hidden'); if (!document.fullscreenElement && box.requestFullscreen) box.requestFullscreen().catch(() => {});   // real full screen where the browser allows it (Windows, Android); iPhones use the full-window view
+  camCount(k);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg.textContent = 'The camera needs a secure page (https or http://localhost) and a browser that supports it. You can still upload a photo or video file.'; return; }
   camStop(k);
   try {
@@ -1887,11 +1902,13 @@ function camStop(k) {
   const c = CAM[k]; if (!c) return; if (c.rec && c.rec.state !== 'inactive') c.rec.stop();
   if (c.stream) c.stream.getTracks().forEach(t => t.stop()); c.stream = null; const el = $(k + 'CamV'); if (el) el.srcObject = null;
 }
-function camClose(k) { camStop(k); const b = $(k + 'Cam'); if (b) b.classList.add('hidden'); }
+function camClose(k) { camStop(k); const b = $(k + 'Cam'); if (!b || b.classList.contains('hidden')) return; b.classList.add('hidden'); if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+function camCount(k) { const n = WF[k].files.length, d = $(k + 'CamDone'); if (d) d.textContent = n ? `Done (${n})` : 'Done'; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') ['bc', 'rm'].forEach(k => camClose(k)); });
 function camSnap(k) {
   const el = $(k + 'CamV'); if (!CAM[k] || !CAM[k].stream || !el.videoWidth) return toast('The camera is not ready yet');
   const sc = Math.min(1, 2000 / el.videoWidth), c = document.createElement('canvas'); c.width = Math.round(el.videoWidth * sc); c.height = Math.round(el.videoHeight * sc); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
-  c.toBlob(b => { if (!b) return toast('Could not capture the photo'); wfAdd(k, [new File([b], `${k === 'bc' ? 'bill' : 'room'}-photo-${Date.now()}.jpg`, { type: 'image/jpeg' })]); toast('Photo added'); }, 'image/jpeg', .92);
+  c.toBlob(b => { if (!b) return toast('Could not capture the photo'); wfAdd(k, [new File([b], `${k === 'bc' ? 'bill' : 'room'}-photo-${Date.now()}.jpg`, { type: 'image/jpeg' })]); toast('Photo added'); camCount(k); }, 'image/jpeg', .92);
 }
 function camRecord(k) {
   const c = CAM[k], btn = $(k + 'CamRb'), tag = $(k + 'CamRec');
@@ -1903,7 +1920,7 @@ function camRecord(k) {
   const tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tag.textContent = `REC ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:00`; if (s >= 60) rec.stop(); }, 250);   // stops by itself at one minute
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => { clearInterval(tick); tag.classList.add('hidden'); btn.textContent = 'Record video'; btn.classList.remove('stopb'); c.rec = null; const type = rec.mimeType || mt || 'video/webm';
-    if (chunks.length) { wfAdd(k, [new File(chunks, `room-recording-${Date.now()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type })]); toast('Recording added'); } };
+    if (chunks.length) { wfAdd(k, [new File(chunks, `room-recording-${Date.now()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type })]); toast('Recording added'); camCount(k); } };
   rec.start(1000); c.rec = rec; tag.classList.remove('hidden'); tag.textContent = 'REC 0:00 / 1:00'; btn.textContent = 'Stop recording'; btn.classList.add('stopb');
 }
 
