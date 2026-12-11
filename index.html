@@ -700,13 +700,15 @@ body.ready .c-dash{animation-delay:.15s}body.ready .c-bill{animation-delay:.3s}b
 @keyframes camin{from{opacity:0}}
 .cam-v{flex:1;min-height:0;aspect-ratio:auto;border-radius:0}
 .cam-v video{object-fit:contain}
-.cam>.cam-bar:nth-of-type(1){position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;margin:0;width:min(62vw,340px);z-index:3}
+.cam-top{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;margin:0;width:min(62vw,340px);z-index:3}
 .cam select{background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.35)}
-.cam>.cam-bar:nth-of-type(2){position:absolute;left:0;right:0;bottom:0;margin:0;padding:28px 16px calc(18px + env(safe-area-inset-bottom));justify-content:center;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:3}
+.cam-ctl{position:absolute;left:0;right:0;bottom:0;margin:0;padding:28px 16px calc(18px + env(safe-area-inset-bottom));justify-content:center;gap:12px;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:3}
 .cam .btn{min-height:50px;padding:0 24px;border-radius:999px;font-size:15px}
 .cam .chip{min-height:50px;padding:0 20px;border-radius:999px;color:#fff;border-color:rgba(255,255,255,.4);background:rgba(0,0,0,.4)}
 .cam .cam-rec{top:max(14px,env(safe-area-inset-top));left:14px}
 .cam-msg{position:absolute;left:20px;right:20px;top:45%;transform:translateY(-50%);text-align:center;color:#fff;font-size:14px;margin:0;z-index:2}
+.cam .cam-v{position:absolute;inset:0;flex:none;height:auto}.cam .cam-v video{position:absolute;inset:0;width:100%;height:100%}
+.cam .cam-ctl{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1874,8 +1876,8 @@ const CAM = {};
 function camHTML(k) {
   return `<div class="camrow"><button class="chip" onclick="camOpen('${k}')">Use camera</button></div>
     <div class="cam hidden" id="${k}Cam"><div class="cam-v"><video id="${k}CamV" autoplay playsinline muted></video><span class="cam-rec hidden" id="${k}CamRec"></span></div>
-      <div class="cam-bar"><select id="${k}CamSel" aria-label="Choose camera" style="display:none"></select></div>
-      <div class="cam-bar"><button class="btn" onclick="camSnap('${k}')">Capture photo</button>${WF[k].video ? `<button class="btn" id="${k}CamRb" onclick="camRecord('${k}')">Record video</button>` : ''}<button class="chip" id="${k}CamDone" onclick="camClose('${k}')">Done</button></div>
+      <div class="cam-bar cam-top"><select id="${k}CamSel" aria-label="Choose camera" style="display:none"></select></div>
+      <div class="cam-bar cam-ctl"><button class="btn" onclick="camSnap('${k}')">Capture photo</button>${WF[k].video ? `<button class="btn" id="${k}CamRb" onclick="camRecord('${k}')">Record video</button>` : ''}<button class="chip" id="${k}CamDone" onclick="camClose('${k}')">Done</button></div>
       <p class="muted cam-msg" id="${k}CamMsg"></p></div>`;
 }
 async function camOpen(k, deviceId) {
